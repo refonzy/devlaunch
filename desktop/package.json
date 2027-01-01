@@ -1,6 +1,73 @@
 {
- "name":"devlaunch-desktop","productName":"DevLaunch","version":"0.1.0","description":"Local development project launcher","author":"refonzy","license":"MIT","private":true,"main":"electron-main.cjs",
- "scripts":{"prepare-app":"node prepare.mjs","package-mac":"electron-builder --mac dmg --arm64 --x64 --publish never","package-win":"electron-builder --win nsis --x64 --publish never","package-linux":"electron-builder --linux AppImage --x64 --publish never","start":"electron ."},
- "devDependencies":{"electron":"45.8.3","electron-builder":"26.18.0"},
- "build":{"appId":"io.github.refonzy.devlaunch","productName":"DevLaunch","directories":{"output":"out","buildResources":"build"},"files":["electron-main.cjs","preload.cjs","app-src/**/*","public/**/*","package.json","LICENSE"],"artifactName":"DevLaunch-${version}-${os}-${arch}.${ext}","asar":true,"mac":{"category":"public.app-category.developer-tools","target":["dmg"],"icon":"build/icon.png","identity":"-","hardenedRuntime":false,"notarize":false},"dmg":{"sign":false},"win":{"target":["nsis"],"icon":"build/icon.png"},"nsis":{"oneClick":false,"perMachine":false,"allowToChangeInstallationDirectory":true,"deleteAppDataOnUninstall":false,"artifactName":"DevLaunch-${version}-Setup-${arch}.${ext}"},"linux":{"target":["AppImage"],"category":"Development","executableName":"devlaunch","icon":"build/icon.png"}}
+  "name": "devlaunch-desktop",
+  "productName": "DevLaunch",
+  "version": "0.2.0",
+  "description": "Local development project launcher",
+  "author": "refonzy",
+  "license": "MIT",
+  "private": true,
+  "main": "electron-main.cjs",
+  "scripts": {
+    "prepare-app": "node prepare.mjs",
+    "package-mac": "electron-builder --mac dmg --arm64 --x64 --publish never",
+    "package-win": "electron-builder --win nsis --x64 --publish never",
+    "package-linux": "electron-builder --linux AppImage --x64 --publish never",
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "45.8.3",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "io.github.refonzy.devlaunch",
+    "productName": "DevLaunch",
+    "directories": {
+      "output": "out",
+      "buildResources": "build"
+    },
+    "files": [
+      "electron-main.cjs",
+      "preload.cjs",
+      "app-src/**/*",
+      "public/**/*",
+      "package.json",
+      "LICENSE"
+    ],
+    "artifactName": "DevLaunch-${version}-${os}-${arch}.${ext}",
+    "asar": true,
+    "mac": {
+      "category": "public.app-category.developer-tools",
+      "target": [
+        "dmg"
+      ],
+      "icon": "build/icon.png",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "notarize": false
+    },
+    "dmg": {
+      "sign": false
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "DevLaunch-${version}-Setup-${arch}.${ext}"
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Development",
+      "executableName": "devlaunch",
+      "icon": "build/icon.png"
+    }
+  }
 }

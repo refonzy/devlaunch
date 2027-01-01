@@ -5,14 +5,15 @@ import {resolve,dirname} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {randomBytes,timingSafeEqual} from 'node:crypto';
 import {LaunchManager} from './manager.js';
+import {checkUpdate} from './updates.js';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 const token=()=>randomBytes(32).toString('hex');
 const equal=(a,b)=>typeof a==='string'&&/^[a-f0-9]{64}$/.test(a)&&timingSafeEqual(Buffer.from(a),Buffer.from(b));
 const reply=(res,code,data)=>{res.writeHead(code,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(data));};
 async function readBody(req){if(req.headers['content-type']?.split(';')[0]!=='application/json')throw Error('JSON content type required');const chunks=[];let size=0;for await(const c of req){size+=c.length;if(size>128*1024)throw Error('Request too large');chunks.push(c);}return JSON.parse(Buffer.concat(chunks).toString('utf8'));}
-export async function startDashboard({port=5185,dataDir=resolve(homedir(),'.devlaunch'),publicDir=resolve(root,'public')}={}){
+export async function startDashboard({port=5185,dataDir=resolve(homedir(),'.devlaunch'),publicDir=resolve(root,'public'),managerOptions={},updateCheck=checkUpdate}={}){
  dataDir=resolve(dataDir);await mkdir(dataDir,{recursive:true,mode:0o700});
- const manager=await new LaunchManager(dataDir).init(),browserToken=token(),agentToken=token();
+ const manager=await new LaunchManager(dataDir,managerOptions).init(),browserToken=token(),agentToken=token();
  const assets={'/':['index.html','text/html; charset=utf-8'],'/app.js':['app.js','text/javascript; charset=utf-8'],'/style.css':['style.css','text/css; charset=utf-8'],'/logo.svg':['logo.svg','image/svg+xml']};
  const server=http.createServer(async(req,res)=>{try{
  const host='127.0.0.1:'+server.address().port,origin='http://'+host;
@@ -31,14 +32,17 @@ export async function startDashboard({port=5185,dataDir=resolve(homedir(),'.devl
  }
  const auth=req.headers.authorization?.startsWith('Bearer ')?req.headers.authorization.slice(7):'',browser=equal(auth,browserToken),agent=equal(auth,agentToken);
  if(!browser&&!agent)return reply(res,401,{error:'Invalid session'});
+ if(path==='/api/update'&&method==='GET'&&browser)return reply(res,200,await updateCheck());
  if(path==='/api/projects'&&method==='GET')return reply(res,200,{projects:manager.list(agent)});
  if(path==='/api/projects'&&method==='POST'&&browser){const d=await readBody(req);return reply(res,201,{project:await manager.register(d.path,d.mode)});}
- const m=/^\/api\/projects\/([0-9a-f-]{36})(?:\/(start|stop|allow|logs|metrics))?$/.exec(path);
+ const m=/^\/api\/projects\/([0-9a-f-]{36})(?:\/(start|stop|allow|logs|metrics|share|unshare))?$/.exec(path);
  if(!m)return reply(res,404,{error:'Not found'});
  const [,id,act]=m;if(agent&&!manager.isAllowed(id))return reply(res,403,{error:'Project not enabled for MCP'});
  if(!act&&method==='DELETE'&&browser){await manager.remove(id);return reply(res,200,{ok:true});}
  if(act==='start'&&method==='POST'){const d=await readBody(req);return reply(res,200,{project:await manager.start(id,{port:d.port,approved:agent||d.approved===true,agent})});}
  if(act==='stop'&&method==='POST')return reply(res,200,{project:await manager.stop(id,{agent})});
+ if(act==='share'&&method==='POST'&&browser){const d=await readBody(req);return reply(res,200,{project:await manager.share(id,d.approved)});}
+ if(act==='unshare'&&method==='POST'&&browser)return reply(res,200,{project:await manager.unshare(id)});
  if(act==='allow'&&method==='POST'&&browser){const d=await readBody(req);if(typeof d.allow!=='boolean')throw Error('Invalid approval');return reply(res,200,{project:manager.allow(id,d.allow)});}
  if(act==='logs'&&method==='GET'&&browser)return reply(res,200,{logs:manager.logs(id)});
  if(act==='metrics'&&method==='GET'&&browser)return reply(res,200,{metrics:await manager.metrics(id)});
