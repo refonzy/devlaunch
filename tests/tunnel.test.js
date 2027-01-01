@@ -23,7 +23,7 @@ test('tunnel URL parsing rejects arbitrary or lookalike hosts',()=>{
 test('QuickTunnel uses isolated verified process, real readiness check, and terminates',async()=>{
  const child=new EventEmitter();child.stdout=new PassThrough();child.stderr=new PassThrough();child.exitCode=null;child.signalCode=null;let stopped=false,cleaned=false,ready=0,argv;
  child.kill=()=>{stopped=true;child.exitCode=0;child.emit('exit',0);return true;};
- const t=new QuickTunnel('/test',{install:async()=>({exe:'/verified/cloudflared',config:'/test/config.yml',dir:'/test',cleanup:async()=>{cleaned=true;}}),spawnProcess:(exe,args,opts)=>{assert.equal(exe,'/verified/cloudflared');assert.equal(opts.shell,false);argv=args;setTimeout(()=>child.stderr.write('https://clean-test.trycloudflare.com '),20);return child;},verify:async(url)=>{ready++;assert.equal(url,'https://clean-test.trycloudflare.com/page.html');return true;}});
+ const t=new QuickTunnel('/test',{install:async()=>({exe:'/verified/cloudflared',config:'/test/config.yml',dir:'/test',cleanup:async()=>{cleaned=true;}}),spawnProcess:(exe,args,opts)=>{assert.equal(exe,'/verified/cloudflared');assert.equal(opts.shell,false);argv=args;setTimeout(()=>child.stderr.write('https://clean-test.trycloudflare.com \nRegistered tunnel connection'),20);return child;},verify:async(url)=>{ready++;assert.equal(url,'https://clean-test.trycloudflare.com/page.html');return true;}});
  await assert.rejects(t.start('https://example.com','/'),/isolated/);
  assert.equal(await t.start('http://127.0.0.1:19999','/page.html'),'https://clean-test.trycloudflare.com/page.html');
  assert.equal(t.status,'public');assert.ok(ready);assert.ok(argv.includes('--http-host-header'));assert.ok(argv.includes('127.0.0.1:19999'));
@@ -48,6 +48,13 @@ test('private by default, public origin is separate, agent cannot publish, stop 
  await api(id+'/stop','POST',{});assert.equal(stopCount,2);await assert.rejects(fetch(privateURL));await assert.rejects(fetch(originURL));
 });
 test('manual update check compares semantic versions and uses only official release page',async()=>{
- assert.equal(compareVersions('0.10.0','0.2.0'),1);assert.equal(compareVersions('v0.2.0','0.2.0'),0);assert.equal(compareVersions('0.1.9','0.2.0'),-1);
+ assert.equal(compareVersions('0.10.0','0.2.0'),1);assert.equal(compareVersions('v0.2.1','0.2.1'),0);assert.equal(compareVersions('0.1.9','0.2.0'),-1);
  const r=await checkUpdate(async url=>{assert.equal(url,RELEASE_API);return {ok:true,json:async()=>({tag_name:'v0.3.0',html_url:'https://evil.example/'})};});assert.equal(r.available,true);assert.equal(r.url,'https://github.com/refonzy/devlaunch/releases/latest');
+});
+
+test('registered tunnel remains alive while DNS warms, and remains immediately revocable',async()=>{
+ const c=new EventEmitter();c.stdout=new PassThrough();c.stderr=new PassThrough();c.exitCode=null;c.signalCode=null;let killed=false;
+ c.kill=()=>{killed=true;c.exitCode=0;c.emit('exit',0);return true;};
+ const t=new QuickTunnel('/test',{install:async()=>({exe:'/verified/cloudflared',config:'/test/config.yml',dir:'/test',cleanup:async()=>{}}),spawnProcess:()=>{setTimeout(()=>c.stderr.write('https://warming-link.trycloudflare.com \nRegistered tunnel connection'),20);return c;},verify:async()=>false});
+ const url=await t.start('http://127.0.0.1:12345','/');assert.equal(url,'https://warming-link.trycloudflare.com/');assert.equal(t.status,'warming');assert.equal(killed,false);await t.stop();assert.equal(killed,true);assert.equal(t.url,null);
 });

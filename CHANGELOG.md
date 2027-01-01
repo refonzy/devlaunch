@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1
+
+- Keep registered Cloudflare tunnels open during DNS propagation; show the allocated link with an explicit waiting-for-DNS state.
+- Continue background HTTPS readiness checks and preserve single-click stop.
+
 ## 0.2.0
 
 - Private and Public visibility options for static HTML and built project previews.

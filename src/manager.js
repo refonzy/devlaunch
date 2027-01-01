@@ -57,7 +57,7 @@ export class LaunchManager{
   const p=this.get(id),s=this.sessions.get(id);
   if(this.closed||!s||s.status!=='running'||!s.static)throw Error('Launch a static HTML or built project in Private mode first.');
   if(approved!==true)throw Error('Confirm which folder will be publicly accessible.');
-  if(s.share){if(['starting','public'].includes(s.share.tunnel?.status||'starting'))return this.projectView(p);await this.unshare(id);}
+  if(s.share){if(['starting','warming','public'].includes(s.share.tunnel?.status||'starting'))return this.projectView(p);await this.unshare(id);}
   const home=resolve(homedir()),root=resolve(p.root);
   const wide=[parse(root).root,home,...['Desktop','Documents','Downloads','Pictures','Music','Movies'].map(x=>resolve(home,x))];
   if(wide.some(x=>process.platform==='win32'?x.toLowerCase()===root.toLowerCase():x===root))throw Error('Move the HTML and its assets into a dedicated project folder before sharing publicly.');
@@ -69,7 +69,7 @@ export class LaunchManager{
     const preview=new URL(share.server.url);
     await share.tunnel.start(preview.origin,preview.pathname);
     if(share.cancel||s.cancel||s.share!==share){await share.tunnel.stop();await share.server.close();return;}
-    this.append(s,'Public tunnel ready');
+    this.append(s,share.tunnel.status==='public'?'Public tunnel ready':'Cloudflare tunnel registered; public DNS may still be initializing.');
    }catch(e){
     if(!share.cancel){share.tunnel.status='error';share.tunnel.error=e.message;this.append(s,'Public sharing failed: '+e.message);}
     if(share.server)await share.server.close().catch(()=>{});

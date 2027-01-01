@@ -1,4 +1,4 @@
-export const CURRENT_VERSION='0.2.0';
+export const CURRENT_VERSION='0.2.1';
 export const RELEASE_PAGE='https://github.com/refonzy/devlaunch/releases/latest';
 export const RELEASE_API='https://api.github.com/repos/refonzy/devlaunch/releases/latest';
 const semver=/^v?(\d+)\.(\d+)\.(\d+)$/;

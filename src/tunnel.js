@@ -77,17 +77,34 @@ export class QuickTunnel{
    const env={...process.env};for(const key of Object.keys(env))if(/^(?:TUNNEL_|CF_|CLOUDFLARED_)/i.test(key))delete env[key];
    const args=['tunnel','--config',this.bundle.config,'--no-autoupdate','--url',target.origin,'--http-host-header',target.host];
    const child=this.spawnProcess(this.bundle.exe,args,{cwd:this.bundle.dir,env,shell:false,windowsHide:true,stdio:['ignore','pipe','pipe']});this.child=child;
-   let output='',hostname=null;
-   const capture=chunk=>{output=(output+String(chunk)).slice(-12000);hostname||=parseTunnelURL(output);if(/network is unreachable|no such host|failed to request quick tunnel|connection refused/i.test(output))this.error='Cloudflare connection failed. Check internet access and try again.';};
+   let output='',hostname=null,connected=false;
+   const capture=chunk=>{output=(output+String(chunk)).slice(-12000);hostname||=parseTunnelURL(output);connected||=/Registered tunnel connection/i.test(output);if(/network is unreachable|no such host|failed to request quick tunnel|connection refused/i.test(output))this.error='Cloudflare connection failed. Check internet access and try again.';};
    child.stdout?.on('data',capture);child.stderr?.on('data',capture);
    child.once('error',e=>{this.error='Cloudflare process error: '+e.message;this.finished=true;});
    child.once('exit',()=>{this.finished=true;this.url=null;if(this.status!=='stopping'&&this.status!=='stopped'){this.status='error';this.error||='Cloudflare tunnel stopped.';}void this.cleanup();});
    const deadline=Date.now()+60000;while(!signal.aborted&&!this.finished&&Date.now()<deadline){
-    if(hostname){const url=hostname+path;try{if(await this.verify(url,signal)&&!signal.aborted&&!this.finished){this.url=url;this.status='public';return url;}}catch{}}
+    if(hostname&&connected){
+     const url=hostname+path;this.url=url;this.status='warming';this.error=null;
+     // The connector is registered; DNS can lag behind. Do not destroy a
+     // successful tunnel because this machine cannot resolve its new hostname.
+     try{if(await this.verify(url,signal)&&!signal.aborted&&!this.finished)this.status='public';}catch{}
+     signal.throwIfAborted();if(this.finished)throw Error('Cloudflare tunnel stopped.');
+     if(this.status==='warming')void this.monitorReachability(url);
+     return url;
+    }
     await pause(500);
    }
-   signal.throwIfAborted();throw Error(this.error||'Cloudflare did not return a reachable public URL within 60 seconds.');
+   signal.throwIfAborted();throw Error(this.error||'Cloudflare did not register a tunnel within 60 seconds.');
   }catch(e){if(!signal.aborted){this.status='error';this.error=e.message;}await this.stop({preserveError:!signal.aborted});throw e;}
+ }
+ async monitorReachability(url){
+  const signal=this.controller.signal,start=Date.now();
+  while(!signal.aborted&&!this.finished&&this.status==='warming'){
+   const ms=Date.now()-start<180000?5000:30000;
+   await new Promise(ok=>{const timer=setTimeout(done,ms);timer.unref?.();function done(){clearTimeout(timer);signal.removeEventListener('abort',done);ok();}signal.addEventListener('abort',done,{once:true});});
+   if(signal.aborted||this.finished)return;
+   try{if(await this.verify(url,signal)&&!signal.aborted&&!this.finished){this.status='public';this.error=null;return;}}catch{}
+  }
  }
  async cleanup(){const bundle=this.bundle;this.bundle=null;if(bundle)await bundle.cleanup().catch(()=>{});}
  async stop({preserveError=false}={}){

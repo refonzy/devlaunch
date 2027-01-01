@@ -1,7 +1,7 @@
 {
   "name": "devlaunch-desktop",
   "productName": "DevLaunch",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Local development project launcher",
   "author": "refonzy",
   "license": "MIT",
