@@ -1,0 +1,10 @@
+node_modules/
+.devlaunch/
+release/
+desktop/app-src/
+desktop/public/
+desktop/build/
+desktop/out/
+desktop/LICENSE
+*.log
+.DS_Store
